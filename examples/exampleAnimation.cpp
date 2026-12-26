@@ -47,23 +47,17 @@ int main(){
     inter1.playForward();
     edk::float32 seconds=0.f;
     edk::float32 x=0.f;
-    bool success = false;
     //run the animation
     if(inter1.isPlaying()){
         do{
-            //clean the success
-            success = true;
             seconds = inter1.updateClockAnimation();
-            //return this value testing if have the value
-            x = inter1.getClockX(&success);
-            //if success print the value
-            if(success){
-                x = inter1.getClockX();
-                printf("\nNORMAL ANIMATION Second %.2f Value %.2f"
-                       ,seconds
-                       ,x
-                       );fflush(stdout);
-            }
+            //get the value of the animation
+            x = inter1.getClockX();
+            //print the value
+            printf("\nNORMAL ANIMATION Second %.2f Value %.2f"
+                   ,seconds
+                   ,x
+                   );fflush(stdout);
         }while(inter1.isPlaying());
     }
 

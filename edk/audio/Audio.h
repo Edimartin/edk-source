@@ -2,7 +2,7 @@
 #define EDK_AUDIO_H
 
 /*
-Library Audio - Play audio using SFML
+Library Audio - Play audio using SFML or miniAudio
 Copyright 2013 Eduardo Moura Sales Martins (edimartin@gmail.com)
 
 Permission is hereby granted, free of charge, to any person obtaining
@@ -31,22 +31,45 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #pragma once
 #include "../File.h"
-#include <SFML/Audio.hpp>
 #include "../String.h"
 //Use the AudioList
 #include "AudioList.h"
 #include "../TypeDefines.h"
 #include "../pack/FilePackage.h"
 
+//USING LIBRARIES
+#if defined(_WIN32) || defined(_WIN64)
+//Windows 32/64
+#define EDK_USE_SFML
+#undef EDK_USE_MINI_AUDIO
+#endif
+#ifdef __linux__
+#define EDK_USE_MINI_AUDIO
+#undef EDK_USE_SFML
+/////////////////////////
+//#define EDK_USE_SFML
+//#undef EDK_USE_MINI_AUDIO
+/////////////////////////
+#define X11_BUFFER_SIZE 12u
+#endif
+#ifdef __APPLE__
+//MACOS
+#endif
+
+#if defined(EDK_USE_SFML)
+//Windows 32/64
+#include <SFML/Audio.hpp>
+/*LIBS
+-lsfml-audio
+*/
+#endif
+#if defined(EDK_USE_MINI_AUDIO)
+#include "../../miniaudio/miniaudio.h"
+#endif
+
 #ifdef printMessages
 #pragma message "    Compiling Audio"
 #endif
-
-/*LIBS
-
--lsfml-audio
-
-*/
 
 namespace edk{
 //Audio Status Type
@@ -73,13 +96,13 @@ public:
     //Set the second to start read the audio
     bool setSecond(edk::float32 second);
     //Set if audio reproduce looping
-    void setLoop(bool loop);
-    void loopOn();
-    void loopOff();
+    bool setLoop(bool loop);
+    bool loopOn();
+    bool loopOff();
     //set the audio volume
-    void setVolume(edk::float32 volume);
+    bool setVolume(edk::float32 volume);
     //Set the audio reproduction speed
-    void setSpeed(edk::float32 speed);
+    bool setSpeed(edk::float32 speed);
 
     //GETERS
     //return the status of the audio
@@ -128,11 +151,17 @@ public:
     //decrement the speed
     void speedDown(edk::float32 speed);
 protected:
+#if defined(EDK_USE_SFML)
     //Possui o buffer de audio da SFML
-    //sf::SoundBuffer *buffer;
-    edk::AudioBuffer* buffer;
     //E possui o manipulador de audio
     sf::Sound *sound;
+#endif
+    //sf::SoundBuffer *buffer;
+    edk::AudioBuffer* buffer;
+
+#if defined(EDK_USE_MINI_AUDIO)
+    ma_sound* sound;
+#endif
     bool looping;
     //audio list to load the buffer
     edk::AudioList list;

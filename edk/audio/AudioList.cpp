@@ -29,7 +29,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #endif
 
 //Tree with the audioNames
-edk::ObjectNameTree audioTree;
+edk::ObjectNameTree edk::AudioList::audioTree;
 
 edk::AudioList::AudioList(){
     this->classThis=NULL;
@@ -64,11 +64,11 @@ bool edk::AudioList::loadAudio(edk::char8* name, edk::AudioBuffer** retainAudio)
             //find the audio
             edk::AudioBuffer find;
             find.setName(name);
-            edk::AudioBuffer* temp = (edk::AudioBuffer*)audioTree.getElement((edk::ObjectWithName*)&find);
+            edk::AudioBuffer* temp = (edk::AudioBuffer*)edk::AudioList::audioTree.getElement((edk::ObjectWithName*)&find);
 
             if(temp){
                 //retain the audio and return true
-                if(audioTree.addElement(temp,(edk::ObjectWithName**)retainAudio)){
+                if(edk::AudioList::audioTree.addElement(temp,(edk::ObjectWithName**)retainAudio)){
                     //audio added. Return true
                     return true;
                 }
@@ -78,7 +78,7 @@ bool edk::AudioList::loadAudio(edk::char8* name, edk::AudioBuffer** retainAudio)
                 edk::AudioBuffer* temp = new edk::AudioBuffer();
                 if(temp){
                     if(temp->loadBufferFromFile(name)){
-                        if(audioTree.addElement(temp,(edk::ObjectWithName**)retainAudio)){
+                        if(edk::AudioList::audioTree.addElement(temp,(edk::ObjectWithName**)retainAudio)){
                             //audio added. Return true
                             return true;
                         }
@@ -113,11 +113,11 @@ bool edk::AudioList::loadAudioFromMemory(edk::char8* name,edk::classID vector,ed
             //find the audio
             edk::AudioBuffer find;
             find.setName(name);
-            edk::AudioBuffer* temp = (edk::AudioBuffer*)audioTree.getElement((edk::ObjectWithName*)&find);
+            edk::AudioBuffer* temp = (edk::AudioBuffer*)edk::AudioList::audioTree.getElement((edk::ObjectWithName*)&find);
 
             if(temp){
                 //retain the audio and return true
-                if(audioTree.addElement(temp,(edk::ObjectWithName**)retainAudio)){
+                if(edk::AudioList::audioTree.addElement(temp,(edk::ObjectWithName**)retainAudio)){
                     //audio added. Return true
                     return true;
                 }
@@ -127,7 +127,7 @@ bool edk::AudioList::loadAudioFromMemory(edk::char8* name,edk::classID vector,ed
                 edk::AudioBuffer* temp = new edk::AudioBuffer();
                 if(temp){
                     if(temp->loadBufferFromMemory(name,vector,size)){
-                        if(audioTree.addElement(temp,(edk::ObjectWithName**)retainAudio)){
+                        if(edk::AudioList::audioTree.addElement(temp,(edk::ObjectWithName**)retainAudio)){
                             //audio added. Return true
                             return true;
                         }
@@ -162,11 +162,11 @@ bool edk::AudioList::loadAudioFromPack(edk::pack::FilePackage* pack,edk::char8* 
             //find the audio
             edk::AudioBuffer find;
             find.setName(name);
-            edk::AudioBuffer* temp = (edk::AudioBuffer*)audioTree.getElement((edk::ObjectWithName*)&find);
+            edk::AudioBuffer* temp = (edk::AudioBuffer*)edk::AudioList::audioTree.getElement((edk::ObjectWithName*)&find);
 
             if(temp){
                 //retain the audio and return true
-                if(audioTree.addElement(temp,(edk::ObjectWithName**)retainAudio)){
+                if(edk::AudioList::audioTree.addElement(temp,(edk::ObjectWithName**)retainAudio)){
                     //audio added. Return true
                     return true;
                 }
@@ -176,7 +176,7 @@ bool edk::AudioList::loadAudioFromPack(edk::pack::FilePackage* pack,edk::char8* 
                 edk::AudioBuffer* temp = new edk::AudioBuffer();
                 if(temp){
                     if(temp->loadBufferFromPack(pack,name)){
-                        if(audioTree.addElement(temp,(edk::ObjectWithName**)retainAudio)){
+                        if(edk::AudioList::audioTree.addElement(temp,(edk::ObjectWithName**)retainAudio)){
                             //audio added. Return true
                             return true;
                         }
@@ -213,7 +213,7 @@ bool edk::AudioList::removeAudio(edk::AudioBuffer** retainAudio){
                 temp->deleteBuffer();
             }
             //remove the element
-            if(audioTree.releaseElement(temp,(edk::ObjectWithName**)retainAudio)){
+            if(edk::AudioList::audioTree.releaseElement(temp,(edk::ObjectWithName**)retainAudio)){
                 return true;
             }
         }
@@ -226,6 +226,6 @@ void edk::AudioList::deleteAudio(edk::AudioBuffer* retainAudio){
     //
     if(retainAudio){
         //delete the element
-        audioTree.deleteElement(retainAudio);
+        edk::AudioList::audioTree.deleteElement(retainAudio);
     }
 }

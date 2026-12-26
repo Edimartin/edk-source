@@ -172,7 +172,13 @@ edk::char8* readFromTheConsole(edk::uint32 i){
     //nao sei o que ei iria faser
 inicio:
     //primeiro ele le a tecla do teclado e ve se e equal a enter 13
-    edk::uchar8 c=edkGetch();
+    edk::int32 key=edkGetch();
+    //test if the input was closed (EOF). Without this test the function keeps
+    //calling itself forever when stdin is not a terminal
+    if(key==EOF){
+        return NULL;
+    }
+    edk::uchar8 c=(edk::uchar8)key;
     edk::uchar8 c2=0u,c3=0u,c4=0u;
     edk::uint8 size=1u;
 
@@ -289,7 +295,13 @@ edk::char8* readFromTheConsoleNoPrint(edk::uint32 i){
     //nao sei o que ei iria faser
 inicio:
     //primeiro ele le a tecla do teclado e ve se e equal a enter 13
-    edk::uchar8 c=edkGetch();
+    edk::int32 key=edkGetch();
+    //test if the input was closed (EOF). Without this test the function keeps
+    //calling itself forever when stdin is not a terminal
+    if(key==EOF){
+        return NULL;
+    }
+    edk::uchar8 c=(edk::uchar8)key;
     edk::uchar8 c2=0u,c3=0u,c4=0u;
     edk::uint8 size=1u;
 

@@ -33,6 +33,32 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include "../TypeVec2.h"
 #include "Audio.h"
 
+//USING LIBRARIES
+#if defined(_WIN32) || defined(_WIN64)
+//Windows 32/64
+#define EDK_USE_SFML
+#undef EDK_USE_MINI_AUDIO
+#endif
+#ifdef __linux__
+#define EDK_USE_MINI_AUDIO
+#undef EDK_USE_SFML
+/////////////////////////
+//#define EDK_USE_SFML
+//#undef EDK_USE_MINI_AUDIO
+/////////////////////////
+#define X11_BUFFER_SIZE 12u
+#endif
+#ifdef __APPLE__
+//MACOS
+#endif
+
+#if defined(EDK_USE_SFML)
+//Windows 32/64
+#endif
+#if defined(EDK_USE_MINI_AUDIO)
+#include "../../miniaudio/miniaudio.h"
+#endif
+
 #ifdef printMessages
 #pragma message "    Compiling Audio2D"
 #endif
@@ -62,6 +88,9 @@ public:
     //SETERS
     //Set the position of the audio in the cene
     bool setPosition2D(edk::vec2f32 position);
+    //distances
+    //ma_sound_set_min_distance(&sound, 1.0f);
+    //ma_sound_set_max_distance(&sound, 50.0f);
     //set if are using the listener
     bool useListener(bool use);
 

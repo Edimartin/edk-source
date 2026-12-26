@@ -195,11 +195,11 @@ public:
 /*
                     printf("\nController %u Axis %u moveTo %.2f"
                            ,controllersId
-                           ,events->controllerAxisMoved.getControllerAxisInPosition(i,j)
+                           ,events->controllerAxisMoved.getControllerAxisIDInPosition(i,j)
                            ,events->controllerAxisMoved.getControllerAxisValueInPosition(i,j)
                            );fflush(stdout);
 */
-                buttonId = events->controllerAxisMoved.getControllerAxisInPosition(i,j);
+                buttonId = events->controllerAxisMoved.getControllerAxisIDInPosition(i,j);
                 //test if is the zero or one
                 switch(controllersId){
                 case 0u:

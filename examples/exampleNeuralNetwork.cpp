@@ -36,7 +36,7 @@ This tutorial show how to create a small neural network with only one exit.
 
 #include <stdio.h>
 //Include the network
-#include "edk/Neural/Network.h"
+#include "edk/neural/Network.h"
 
 int main(){
     bool sBool=false;
@@ -57,26 +57,26 @@ int main(){
     net.setNeuronWeight("Middle2","middle2_1",2);
     net.setNeuronWeight("Middle2","middle2_2",2);
     //connect the weights to the entrance neurons
-    net.setNeuronConnection("Middle1","Distance","middle1_1");
-    net.setNeuronConnection("Middle1","Height","middle1_2");
-    net.setNeuronConnection("Middle2","Distance","middle2_1");
-    net.setNeuronConnection("Middle2","Height","middle2_2");
+    net.newNeuronConnection("Middle1","Distance","middle1_1");
+    net.newNeuronConnection("Middle1","Height","middle1_2");
+    net.newNeuronConnection("Middle2","Distance","middle2_1");
+    net.newNeuronConnection("Middle2","Height","middle2_2");
     //create the end neuron (to execute the action)
     net.newNeuron("End");
     //set the end neuron weights
     net.setNeuronWeight("End","end1",1u);
     net.setNeuronWeight("End","end2",1u);
     //connect the weights to the middle neurons
-    net.setNeuronConnection("End","Middle1","end1");
-    net.setNeuronConnection("End","Middle2","end2");
+    net.newNeuronConnection("End","Middle1","end1");
+    net.newNeuronConnection("End","Middle2","end2");
 
     //print the neurons
     net.print();
 
     //before start the simulation, you need set the entrance values
     //set the two values
-    net.setValue("Distance","distance",10);
-    net.setValue("Height","height",11);
+    net.setValue("Distance",10);
+    net.setValue("Height",11);
 
     //clean the end exit variable
     sBool=false;
@@ -87,10 +87,10 @@ int main(){
 
     //in the next simulation
     //set the two values
-    net.setValue("Distance","distance",12);
-    net.setValue("Height","height",13);
+    net.setValue("Distance",12);
+    net.setValue("Height",13);
     //you can update the value before run the simulation
-    net.setValue("Distance","distance",14);
+    net.setValue("Distance",14);
 
     //chean the end exit variable
     sBool=false;

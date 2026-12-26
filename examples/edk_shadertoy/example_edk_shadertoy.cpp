@@ -271,10 +271,10 @@ public:
         this->shader.setData1f("iGlobalTime",events->secondsGlobal);
         //iMouse
         this->shader.setData4f("iMouse"
-                               ,(edk::float32)events->mousePos.x
-                               ,(edk::float32)events->mousePos.y
-                               ,(edk::float32)events->mousePos.x
-                               ,(edk::float32)events->mousePos.y
+                               ,(edk::float32)events->mousePosWindow.x
+                               ,(edk::float32)events->mousePosWindow.y
+                               ,(edk::float32)events->mousePosWindow.x
+                               ,(edk::float32)events->mousePosWindow.y
                                );
         //iDate
         this->shader.setData4f("iDate"

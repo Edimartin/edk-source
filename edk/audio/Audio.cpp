@@ -1,7 +1,7 @@
 #include "Audio.h"
 
 /*
-Library Audio - Play audio using SFML
+Library Audio - Play audio using SFML or miniAudio
 Copyright 2013 Eduardo Moura Sales Martins (edimartin@gmail.com)
 
 Permission is hereby granted, free of charge, to any person obtaining
@@ -45,6 +45,11 @@ void edk::Audio::Constructor(){
 
         this->buffer=NULL;
         this->sound=NULL;
+#if defined(EDK_USE_SFML)
+        this->sound=NULL;
+#endif
+#if defined(EDK_USE_MINI_AUDIO)
+#endif
         this->looping=false;
     }
 }
@@ -69,6 +74,7 @@ bool edk::Audio::open(edk::char8* name){
     this->close();
 
     //load the buffer
+#if defined(EDK_USE_SFML)
     if(this->list.loadAudio(name,&this->buffer) ){
         if(this->buffer){
             //Set the SFML manipulator
@@ -76,7 +82,7 @@ bool edk::Audio::open(edk::char8* name){
             if(this->sound){
                 //If create the soundManipulator
                 //this->sound->SetBuffer(*buffer->getBufferPointer());  //1.6
-                this->sound->setBuffer(*buffer->getBufferPointer());  //2.0
+                this->sound->setBuffer(*this->buffer->getBufferPointer());  //2.0
                 //remove listener
                 //this->sound->SetRelativeToListener(use); //1.6
                 this->sound->setRelativeToListener(true); //2.0
@@ -85,6 +91,31 @@ bool edk::Audio::open(edk::char8* name){
             }
         }
     }
+#endif
+#if defined(EDK_USE_MINI_AUDIO)
+    if(this->list.loadAudio(name,&this->buffer) ){
+        if(this->buffer){
+            this->sound=new ma_sound;
+            if(this->buffer->getBufferPointer()){
+                if(this->sound){
+                    delete this->sound;
+                    ma_result result;
+                    result = ma_sound_init_copy(&edk::AudioBuffer::miniEngine,
+                                                this->buffer->getBufferPointer(),
+                                                0,
+                                                NULL,
+                                                this->sound
+                                                );
+                    if(result == MA_SUCCESS){
+                        ma_sound_set_spatialization_enabled(this->sound,MA_FALSE);
+                        //retorna true
+                        return true;
+                    }
+                }
+            }
+        }
+    }
+#endif
     //Else close the audioFile
     this->close();
     //else return false
@@ -97,6 +128,7 @@ bool edk::Audio::openFromMemory(edk::char8* name,edk::classID vector,edk::uint32
     //Close the last audio removing from the memory
     this->close();
 
+#if defined(EDK_USE_SFML)
     //load the buffer
     if(this->list.loadAudioFromMemory(name,vector,size,&this->buffer) ){
         if(this->buffer){
@@ -114,6 +146,32 @@ bool edk::Audio::openFromMemory(edk::char8* name,edk::classID vector,edk::uint32
             }
         }
     }
+#endif
+#if defined(EDK_USE_MINI_AUDIO)
+    //load the buffer
+    if(this->list.loadAudioFromMemory(name,vector,size,&this->buffer) ){
+        if(this->buffer){
+            this->sound=new ma_sound;
+            if(this->buffer->getBufferPointer()){
+                if(this->sound){
+                    delete this->sound;
+                    ma_result result;
+                    result = ma_sound_init_copy(&edk::AudioBuffer::miniEngine,
+                                                this->buffer->getBufferPointer(),
+                                                0,
+                                                NULL,
+                                                this->sound
+                                                );
+                    if(result == MA_SUCCESS){
+                        ma_sound_set_spatialization_enabled(this->sound,MA_FALSE);
+                        //retorna true
+                        return true;
+                    }
+                }
+            }
+        }
+    }
+#endif
     //Else close the audioFile
     this->close();
     //else return false
@@ -126,6 +184,7 @@ bool edk::Audio::openFromPack(edk::pack::FilePackage* pack,edk::char8* name){
     //Close the last audio removing from the memory
     this->close();
 
+#if defined(EDK_USE_SFML)
     //load the buffer
     if(this->list.loadAudioFromPack(pack,name,&this->buffer) ){
         if(this->buffer){
@@ -143,6 +202,32 @@ bool edk::Audio::openFromPack(edk::pack::FilePackage* pack,edk::char8* name){
             }
         }
     }
+#endif
+#if defined(EDK_USE_MINI_AUDIO)
+    //load the buffer
+    if(this->list.loadAudioFromPack(pack,name,&this->buffer) ){
+        if(this->buffer){
+            this->sound=new ma_sound;
+            if(this->buffer->getBufferPointer()){
+                if(this->sound){
+                    delete this->sound;
+                    ma_result result;
+                    result = ma_sound_init_copy(&edk::AudioBuffer::miniEngine,
+                                                this->buffer->getBufferPointer(),
+                                                0,
+                                                NULL,
+                                                this->sound
+                                                );
+                    if(result == MA_SUCCESS){
+                        ma_sound_set_spatialization_enabled(this->sound,MA_FALSE);
+                        //retorna true
+                        return true;
+                    }
+                }
+            }
+        }
+    }
+#endif
     //Else close the audioFile
     this->close();
     //else return false
@@ -154,6 +239,7 @@ void edk::Audio::close(){
         //Then stop the file
         //this->stop();
     }
+#if defined(EDK_USE_SFML)
     //test if have the sound
     if(this->sound){
         delete this->sound;
@@ -161,6 +247,14 @@ void edk::Audio::close(){
     //sound receive NULL
     this->sound=NULL;
 
+#endif
+#if defined(EDK_USE_MINI_AUDIO)
+    if(this->sound){
+        ma_sound_uninit(this->sound);
+        delete this->sound;
+    }
+    this->sound=NULL;
+#endif
     //remove the buffer if this exist
     if(this->buffer){
         this->list.removeAudio(&this->buffer);
@@ -172,100 +266,193 @@ void edk::Audio::close(){
 //SETERS
 //Set the second to start read the audio
 bool edk::Audio::setSecond(edk::float32 second){
+#if defined(EDK_USE_SFML)
     //test if have a sound
     if(sound){
         //
         //this->sound->SetPlayingOffset(second); //1.6
         this->sound->setPlayingOffset(sf::seconds(second)); //2.0
     }
+#endif
+#if defined(EDK_USE_MINI_AUDIO)
+    if(this->sound){
+        //seek into a frame
+        //ma_sound_seek_to_pcm_frame
+        ma_result result = ma_sound_seek_to_second(this->sound,second);
+        if(result == MA_SUCCESS){
+            return true;
+        }
+    }
+#endif
     //else return false
     return false;
 }
 //Set if audio reproduce looping
-void edk::Audio::setLoop(bool loop){
+bool edk::Audio::setLoop(bool loop){
+#if defined(EDK_USE_SFML)
     //
     if(this->sound){
         //this->sound->SetLoop(loop); //1.6
         this->looping=loop;
         this->sound->setLoop(loop); //2.0
+        return true;
     }
+#endif
+#if defined(EDK_USE_MINI_AUDIO)
+    if(this->sound){
+        ma_sound_set_looping(this->sound,loop);
+        return true;
+    }
+#endif
+    return false;
 }
-void edk::Audio::loopOn(){
-    this->setLoop(true);
+bool edk::Audio::loopOn(){
+    return this->setLoop(true);
 }
-void edk::Audio::loopOff(){
-    this->setLoop(false);
+bool edk::Audio::loopOff(){
+    return this->setLoop(false);
 }
 //set the audio volume
-void edk::Audio::setVolume(edk::float32 volume){
+bool edk::Audio::setVolume(edk::float32 volume){
+#if defined(EDK_USE_SFML)
     //
     if(this->sound){
         //this->sound->SetVolume(volume); //1.6
         this->sound->setVolume(volume); //2.0
+        return true;
     }
+#endif
+#if defined(EDK_USE_MINI_AUDIO)
+    if(this->sound){
+        ma_sound_set_volume(this->sound,volume);
+        return true;
+    }
+#endif
+    return false;
 }
 //Set the audio reproduction speed
-void edk::Audio::setSpeed(edk::float32 speed){
+bool edk::Audio::setSpeed(edk::float32 speed){
+#if defined(EDK_USE_SFML)
     //
     if(this->sound){
         //this->sound->SetPitch(speed); //1.6
         this->sound->setPitch(speed); //2.0
+        return true;
     }
+#endif
+#if defined(EDK_USE_MINI_AUDIO)
+    if(this->sound){
+        ma_sound_set_pitch(this->sound,speed);
+        return true;
+    }
+#endif
+    return false;
 }
 
 //GETERS
 //return the status of the audio
 edk::AudioStatus edk::Audio::getStatus(){
+#if defined(EDK_USE_SFML)
     //test if have a sound
     if(this->sound){
         //then return the Sound Status
         //return (edk::AudioStatus)sound->GetStatus(); //1.6
         return (edk::AudioStatus)sound->getStatus(); //2.0
     }
+#endif
+#if defined(EDK_USE_MINI_AUDIO)
+    if(this->sound){
+        /*
+        EDK_STOPPED
+        EDK_PAUSED
+        EDK_PLAYING
+        */
+        if(ma_sound_is_playing(this->sound)){
+            return EDK_PLAYING;
+        }
+        else{
+            ma_uint64 cursor = 0;
+            ma_sound_get_cursor_in_pcm_frames(
+                this->sound,
+                &cursor
+            );
+            if(ma_sound_at_end(this->sound)
+                    || !cursor
+                    ){
+                return EDK_STOPPED;
+            }
+            else{
+                return EDK_PAUSED;
+            }
+        }
+    }
+#endif
     //else return NULL
     return EDK_NULL;
 }
 //return the second of the audio process
 edk::float32 edk::Audio::getSecond(){
+#if defined(EDK_USE_SFML)
     //
     if(this->sound){
         //return this->sound->GetPlayingOffset(); //1.6
         return this->sound->getPlayingOffset().asSeconds(); //2.0s
     }
+#endif
+#if defined(EDK_USE_MINI_AUDIO)
+    if(this->sound){
+        return ma_sound_get_pitch(this->sound);
+    }
+#endif
     return 0.f;
 }
 //return if are loping the audio
 bool edk::Audio::getLoop(){
+#if defined(EDK_USE_SFML)
     //
     if(this->sound){
         //return this->sound->GetLoop(); //1.6
         return this->sound->getLoop(); //2.0
     }
-    else{
-        return false;
+#endif
+#if defined(EDK_USE_MINI_AUDIO)
+    if(this->sound){
+        return ma_sound_is_looping(this->sound);
     }
+#endif
+    return false;
 }
 //return the audio volume
 edk::float32 edk::Audio::getVolume(){
+#if defined(EDK_USE_SFML)
     //
     if(this->sound){
         //return this->sound->GetVolume(); //1.6
         return this->sound->getVolume(); //2.0
     }
-    else{
-        return 0.f;
+#endif
+#if defined(EDK_USE_MINI_AUDIO)
+    if(this->sound){
+        return ma_sound_get_volume(this->sound);
     }
+#endif
+    return 0.f;
 }
 //return the speed of audio processing
 edk::float32 edk::Audio::getSpeed(){
+#if defined(EDK_USE_SFML)
     //
     if(this->sound){
         //return this->sound->GetPitch(); //1.6
         return this->sound->getPitch(); //2.0
     }
-    else{
-        return 0.f;
+#endif
+#if defined(EDK_USE_MINI_AUDIO)
+    if(this->sound){
+        return ma_sound_get_pitch(this->sound);
     }
+#endif
+    return 0.f;
 }
 //get the audioChannels
 edk::uint32 edk::Audio::getChannels(){
@@ -285,31 +472,89 @@ edk::float32 edk::Audio::getDuration(){
 }
 //return true if is playing
 bool edk::Audio::isPlaying(){
+#if defined(EDK_USE_SFML)
     //
     return this->getStatus()==sf::Sound::Playing;
+#else
+    return false;
+#endif
+#if defined(EDK_USE_MINI_AUDIO)
+    if(this->sound){
+        return ma_sound_is_playing(this->sound);
+    }
+#endif
 }
 //return true if is paused
 bool edk::Audio::isPaused(){
+#if defined(EDK_USE_SFML)
     //
     return this->getStatus()==sf::Sound::Paused;
+#elif defined(EDK_USE_MINI_AUDIO)
+    if(this->sound){
+        if(!ma_sound_is_playing(this->sound)){
+            ma_uint64 cursor = 0;
+            ma_sound_get_cursor_in_pcm_frames(
+                this->sound,
+                &cursor
+            );
+            if(ma_sound_at_end(this->sound)
+                    || !cursor
+                    ){
+                return false;
+            }
+            else{
+                return true;
+            }
+        }
+    }
+    return false;
+#else
+    return false;
+#endif
 }
 //return true if is stopped
 bool edk::Audio::isStopped(){
+#if defined(EDK_USE_SFML)
     //
     return this->getStatus()==sf::Sound::Stopped;
+#elif defined(EDK_USE_MINI_AUDIO)
+    if(this->sound){
+        if(!ma_sound_is_playing(this->sound)){
+            ma_uint64 cursor = 0;
+            ma_sound_get_cursor_in_pcm_frames(
+                this->sound,
+                &cursor
+            );
+            if(ma_sound_at_end(this->sound)
+                    || !cursor
+                    ){
+                return true;
+            }
+        }
+    }
+#endif
+    return false;
 }
 
 //test if have audio
 bool edk::Audio::haveAudio(){
+#if defined(EDK_USE_SFML)
     if(this->sound){
         return true;
     }
+#elif defined(EDK_USE_MINI_AUDIO)
+    if(this->sound){
+        return true;
+    }
+#endif
+    //else return false
     return false;
 }
 
 //INTERACT
 //Play
 bool edk::Audio::play(){
+#if defined(EDK_USE_SFML)
     //
     if(this->sound){
         //
@@ -318,6 +563,15 @@ bool edk::Audio::play(){
         this->sound->play(); //2.0
         return true;
     }
+#endif
+#if defined(EDK_USE_MINI_AUDIO)
+    if(this->sound){
+        ma_result result = ma_sound_start(this->sound);
+        if(result == MA_SUCCESS){
+            return true;
+        }
+    }
+#endif
     //else return false
     return false;
 }
@@ -328,6 +582,7 @@ bool edk::Audio::playInSecond(edk::float32 second){
 
 //Stop
 bool edk::Audio::stop(){
+#if defined(EDK_USE_SFML)
     //
     if(this->sound){
         //
@@ -336,11 +591,22 @@ bool edk::Audio::stop(){
         this->sound->stop(); //2.0
         return true;
     }
+#endif
+#if defined(EDK_USE_MINI_AUDIO)
+    if(this->sound){
+        ma_result result = ma_sound_stop(this->sound);
+        if(result == MA_SUCCESS){
+            ma_sound_seek_to_pcm_frame(this->sound, 0);
+            return true;
+        }
+    }
+#endif
     //else return false
     return false;
 }
 //Pause
 bool edk::Audio::pause(){
+#if defined(EDK_USE_SFML)
     //
     if(this->sound){
         //
@@ -348,10 +614,22 @@ bool edk::Audio::pause(){
         this->sound->pause(); //2.0
         return true;
     }
+#endif
+#if defined(EDK_USE_MINI_AUDIO)
+    if(this->sound){
+        if(this->isPaused()){
+            return this->pauseOff();
+        }
+        else{
+            return this->pauseOn();
+        }
+    }
+#endif
     //else return false
     return false;
 }
 bool edk::Audio::pauseOn(){
+#if defined(EDK_USE_SFML)
     if(this->sound){
         //
         //this->sound->Pause(); //1.6
@@ -360,10 +638,20 @@ bool edk::Audio::pauseOn(){
         }
         return true;
     }
+#endif
+#if defined(EDK_USE_MINI_AUDIO)
+    if(this->sound){
+        ma_result result = ma_sound_stop(this->sound);
+        if(result == MA_SUCCESS){
+            return true;
+        }
+    }
+#endif
     //else return false
     return false;
 }
 bool edk::Audio::pauseOff(){
+#if defined(EDK_USE_SFML)
     if(this->sound){
         //
         //this->sound->Pause(); //1.6
@@ -373,6 +661,15 @@ bool edk::Audio::pauseOff(){
         }
         return true;
     }
+#endif
+#if defined(EDK_USE_MINI_AUDIO)
+    if(this->sound){
+        ma_result result = ma_sound_start(this->sound);
+        if(result == MA_SUCCESS){
+            return true;
+        }
+    }
+#endif
     //else return false
     return false;
 }

@@ -32,10 +32,39 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #pragma once
 #include "../File.h"
 #include "../String.h"
-#include <SFML/Audio.hpp>
 #include "../Object.h"
 #include "../pack/FilePackage.h"
 #include "../thread/Mutex.h"
+
+//USING LIBRARIES
+#if defined(_WIN32) || defined(_WIN64)
+//Windows 32/64
+#define EDK_USE_SFML
+#undef EDK_USE_MINI_AUDIO
+#endif
+#ifdef __linux__
+#define EDK_USE_MINI_AUDIO
+#undef EDK_USE_SFML
+/////////////////////////
+//#define EDK_USE_SFML
+//#undef EDK_USE_MINI_AUDIO
+/////////////////////////
+#define X11_BUFFER_SIZE 12u
+#endif
+#ifdef __APPLE__
+//MACOS
+#endif
+
+#if defined(EDK_USE_SFML)
+//Windows 32/64
+#include <SFML/Audio.hpp>
+/*LIBS
+-lsfml-audio
+*/
+#endif
+#if defined(EDK_USE_MINI_AUDIO)
+#include "../../miniaudio/miniaudio.h"
+#endif
 
 #ifdef printMessages
 #pragma message "    Compiling AudioBuffer"
@@ -71,15 +100,31 @@ public:
 
     //GETER
     //return the buffer pointer
+#if defined(EDK_USE_SFML)
     sf::SoundBuffer* getBufferPointer();
+#elif defined(EDK_USE_MINI_AUDIO)
+    ma_sound* getBufferPointer();
+#else
+    edk::classID getBufferPointer();
+#endif
     //return the channels
     edk::uint32 getChannels();
     //return the audio duration
     edk::float32 getDuration();
 protected:
 private:
+#if defined(EDK_USE_SFML)
     //Possui o buffer de audio da SFML
     sf::SoundBuffer* buffer;
+#endif
+#if defined(EDK_USE_MINI_AUDIO)
+private:
+    ma_sound* buffer;
+    ma_decoder* decoder;
+    static edk::uint64 haveMiniAudio;
+public:
+    static ma_engine miniEngine;
+#endif
 private:
     edk::classID classThis;
 };

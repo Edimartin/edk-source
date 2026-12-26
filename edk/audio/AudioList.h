@@ -63,6 +63,8 @@ public:
 
 protected:
 private:
+    static edk::ObjectNameTree audioTree;
+private:
     edk::classID classThis;
 };
 }//and namespace edk
