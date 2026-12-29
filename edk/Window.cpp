@@ -2383,6 +2383,7 @@ void edk::Window::closeWindow(){
     this->xim=NULL;
     this->xic=NULL;
     this->fb_config=NULL;
+    this->opened=false;
 #endif
 
     this->windowFocus = false;
