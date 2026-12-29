@@ -524,6 +524,8 @@ private:
     static edk::int32 displayDepth;
     static edk::size2ui32 displaySize;
 
+    Atom wm_delete;
+
     static XRRMonitorInfo	*m;
 
     edk::char8 buffer[X11_BUFFER_SIZE];

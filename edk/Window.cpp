@@ -1101,6 +1101,65 @@ void* edkFunctionMouseScroll(void*){
     edkInputVariables.mut.unlock();
     return NULL;
 }
+
+edk::uint8 X11MouseToEDK(edk::uint8 id){
+    switch(id){
+    case 1u:
+        return edk::mouse::left;
+        break;
+    case 2u:
+        return edk::mouse::middle;
+        break;
+    case 3u:
+        return edk::mouse::right;
+        break;
+    case 8u:
+        return edk::mouse::xButton1;
+        break;
+    case 9u:
+        return edk::mouse::xButton2;
+        break;
+    }
+    return 0u;
+}
+int GetWindowState(Display *display, Window window)
+{
+    Atom wm_state = XInternAtom(display, "WM_STATE", False);
+
+    Atom actual_type;
+    int actual_format;
+    unsigned long nitems, bytes_after;
+    unsigned char *property = NULL;
+
+    int result = XGetWindowProperty(
+                display,
+                window,
+                wm_state,
+                0,
+                2,
+                False,
+                wm_state,
+                &actual_type,
+                &actual_format,
+                &nitems,
+                &bytes_after,
+                &property
+                );
+
+    if (result != Success || property == NULL)
+        return -1;
+
+    if (actual_type != wm_state || actual_format != 32 || nitems < 1) {
+        XFree(property);
+        return -1;
+    }
+
+    long state = *(long *)property;
+
+    XFree(property);
+
+    return (int)state;
+}
 #endif
 
 //Atualiza o tamanho da view
@@ -2049,6 +2108,8 @@ bool edk::Window::createWindowWithAliasing(edk::uint32 width, edk::uint32 height
                          //| ColormapChangeMask
                          //| OwnerGrabButtonMask
                          );
+
+
             XMapWindow(edkInputVariables.dis, this->window);
 
             this->newGC();
@@ -2613,14 +2674,9 @@ void edk::Window::changeDesign(typeID design){
                             3u);
         }
 
-
         XInternAtom(edkInputVariables.dis, "WM_DELETE_WINDOW", 0);
-        Atom del_window = XInternAtom(edkInputVariables.dis, "WM_DELETE_WINDOW", 0);
-        XSetWMProtocols(edkInputVariables.dis, this->window, &del_window, 1);
-
-
-
-
+        this->wm_delete = XInternAtom(edkInputVariables.dis, "WM_DELETE_WINDOW", False);
+        XSetWMProtocols(edkInputVariables.dis, this->window, &this->wm_delete, 1);
 
         edkInputVariables.mut.lock();
         XFlush(edkInputVariables.dis);
@@ -3664,8 +3720,8 @@ edk::float32 edk::Window::eventGetSecondPassed(){
 
 bool edk::Window::loadEvents(){
     bool canAddHolded=true;
-#if defined(EDK_USE_SFML)
     edk::uint32 mouseButtonValue=0u;
+#if defined(EDK_USE_SFML)
     //Eventos da janela
     sf::Event event;
     //Input da janela
@@ -3936,12 +3992,12 @@ bool edk::Window::loadEvents(){
 */
         if(event.type == sf::Event::MouseWheelScrolled){//2.0
             //
-//            printf("\n%u %s %s type %d Scrool  %.2f x %d y %d",__LINE__,__FILE__,__func__
-//                   ,event.mouseWheel.delta
-//                   ,event.mouseWheelScroll.delta
-//                   ,event.mouseWheelScroll.x
-//                   ,event.mouseWheelScroll.y
-//                   );fflush(stdout);
+            //            printf("\n%u %s %s type %d Scrool  %.2f x %d y %d",__LINE__,__FILE__,__func__
+            //                   ,event.mouseWheel.delta
+            //                   ,event.mouseWheelScroll.delta
+            //                   ,event.mouseWheelScroll.x
+            //                   ,event.mouseWheelScroll.y
+            //                   );fflush(stdout);
             if(event.mouseWheel.delta){
                 //horizontal
                 this->events.mouseScrollWheelHorizontal=event.mouseWheelScroll.delta;
@@ -4002,6 +4058,303 @@ bool edk::Window::loadEvents(){
     }
 #endif
 #if defined(EDK_USE_X11)
+
+    //read X11 events
+    //edkInputVariables.dis
+
+    XEvent event;
+    edk::uint64 posKey=0uL;
+    KeySym key;
+    /*
+    if(XPending(edkInputVariables.dis)>0){
+        edk::int32 state = GetWindowState(edkInputVariables.dis, this->window);
+        switch (state) {
+        case NormalState:
+            printf("\nSTATE NORMAL");fflush(stdout);
+            break;
+        case IconicState:
+            printf("\nSTATE MINIMIZED");fflush(stdout);
+            break;
+        case WithdrawnState:
+            printf("\nSTATE WITHDRAW");fflush(stdout);
+            break;
+        default:
+            printf("\nSTATE NOT DECOGNIZE");fflush(stdout);
+            break;
+        }
+    }
+*/
+    edk::int32 state = GetWindowState(edkInputVariables.dis, this->window);
+
+    while(XPending(edkInputVariables.dis)>0){
+        XNextEvent(edkInputVariables.dis, &event);
+        switch(event.type){
+        case Expose:
+            //printf("\nWINDOW MUST BE DRAW");fflush(stdout);
+            break;
+
+        case ClientMessage:
+            ///////////////////////////////////////////////////////////
+            //JANELA FECHANDO
+            if((Atom)event.xclient.data.l[0] == this->wm_delete){
+                //
+                this->events.buttonExit=true;
+            }
+            //JANELA FECHANDO
+            ///////////////////////////////////////////////////////////
+            break;
+
+        case FocusIn:
+            //printf("\nGAIN FOCUS");fflush(stdout);
+            //gain focus
+            this->events.gainedFocus=true;
+            this->events.focus=true;
+            switch (state) {
+            case NormalState:
+                //printf(" STATE NORMAL");fflush(stdout);
+                break;
+
+            case IconicState:
+                //printf(" STATE MINIMIZED");fflush(stdout);
+                break;
+
+            case WithdrawnState:
+                //printf(" STATE WITHDRAW");fflush(stdout);
+                break;
+            default:
+                //printf(" STATE NOT DECOGNIZE");fflush(stdout);
+                break;
+            }
+            break;
+
+        case FocusOut:
+            //printf("\nLOST FOCUS");fflush(stdout);
+            //lost focus
+            this->events.lostFocus=true;
+            this->events.focus = false;
+            switch (state) {
+            case NormalState:
+                //printf(" STATE NORMAL");fflush(stdout);
+                break;
+
+            case IconicState:
+                //printf(" STATE MINIMIZED");fflush(stdout);
+                break;
+
+            case WithdrawnState:
+                //printf(" STATE WITHDRAW");fflush(stdout);
+                break;
+            default:
+                //printf(" STATE NOT DECOGNIZE");fflush(stdout);
+                break;
+            }
+            break;
+
+        case UnmapNotify:
+            //printf("\nMINIMIZE");fflush(stdout);
+            break;
+
+        case MapNotify:
+            //printf("\nUNMINIMIZE");fflush(stdout);
+            break;
+
+        case KeyPress:
+            //printf("\nKEY PRESS: %lu", key);
+            ///////////////////////////////////////////////////////////
+            //PRESSIONOU TECLA
+            key = XLookupKeysym(&event.xkey, 0);
+            posKey = XKeysymToKeycode(edkInputVariables.dis,key);
+            this->events.keyPressed.pushBack(edkInputVariables.keyCodes[posKey]);
+            //save to hold the key
+            this->saveKeyHolded.addHolded(edkInputVariables.keyCodes[posKey]);
+            //FIM PRESSIONOU TECLA
+            ///////////////////////////////////////////////////////////
+
+            ///////////////////////////////////////////////////////////
+            //TEXT ENTERED
+            this->events.keyText.pushBack(edkInputVariables.keyCodes[posKey]);
+            //END TEX ENTERED
+            ///////////////////////////////////////////////////////////
+            break;
+        case KeyRelease:
+            //printf("\nKEY RELEASE");
+            ///////////////////////////////////////////////////////////
+            //RETIROU DA PRESSAO A TECLA
+            key = XLookupKeysym(&event.xkey, 0);
+            posKey = XKeysymToKeycode(edkInputVariables.dis,key);
+            this->events.keyRelease.pushBack(edkInputVariables.keyCodes[posKey]);
+            //remove from hold key
+            this->saveKeyHolded.removeHolded(edkInputVariables.keyCodes[posKey]);
+            //FIM RETIROU DA PRESSAO A TECLA
+            ///////////////////////////////////////////////////////////
+            break;
+        case ConfigureNotify:
+        {
+            //printf("\nRESIZE WINDOW: %dx%d",event.xconfigure.width,event.xconfigure.height);
+            ///////////////////////////////////////////////////////////
+            //REDIMENCIONAMENTO DA JANELA
+            //resize true
+            this->events.resize=true;
+            edk::size2ui32 tempView = edk::size2ui32((edk::uint32)event.xconfigure.width,
+                                                     (edk::uint32)event.xconfigure.height
+                                                     );
+            //resizePos
+            //this->resizePos = edk::size2i32(window.GetWidth(),window.GetHeight());
+            this->events.resizePos.width += (edk::int32)tempView.width - (edk::int32)this->windowSize.width;
+            this->events.resizePos.height+= (edk::int32)tempView.height- (edk::int32)this->windowSize.height;
+
+            //set the new size of the window
+            this->windowSize = tempView;
+            this->events.windowSize = this->windowSize;
+
+            //Seta o tamanho da janela
+            this->updateViewSize();
+            ///////////////////////////////////////////////////////////
+            break;
+        }
+        case ButtonPress:
+        {
+            //printf("\nMOUSE PRESS: BUTTON %u, X=%d Y=%d",event.xbutton.button,event.xbutton.x,event.xbutton.y);
+            //Carrega a nova posicao do mouse
+            edk::vec2ui32 mouseTemp = edk::vec2ui32((edk::uint32)event.xmotion.x,(edk::uint32)event.xmotion.y);
+
+            if(event.xbutton.button >= 4u && event.xbutton.button<=7u){
+                ///////////////////////////////////////////////////////////
+                //MOUSE SCROLL
+                switch(event.xbutton.button){
+                case 4u:
+                    //UP
+                    this->events.mouseScrollWheelVertical++;
+                    break;
+                case 5u:
+                    //DOWN
+                    this->events.mouseScrollWheelVertical--;
+                    break;
+                case 6u:
+                    //LEFT
+                    this->events.mouseScrollWheelHorizontal--;
+                    break;
+                case 7u:
+                    //RIGHT
+                    this->events.mouseScrollWheelHorizontal++;
+                    break;
+                }
+                //FIM MOUSE SCROLL
+                ///////////////////////////////////////////////////////////
+            }
+            else{
+                mouseButtonValue = X11MouseToEDK(event.xbutton.button);
+                ///////////////////////////////////////////////////////////
+                //MOUSE PRESSIONADO
+                if(!this->saveMouseHolded.haveHolded(mouseButtonValue)){
+                    this->saveMouseHolded.addHolded(mouseButtonValue);
+                    this->events.mousePressed.pushBack(mouseButtonValue);
+                    canAddHolded=false;
+                }
+                //salva a nova posicao do mouse
+                this->events.mousePosView = edk::vec2i32(mouseTemp.x,mouseTemp.y);
+                this->mouseInside=true;
+            }
+
+            //FIM DO MOUSE PRESSIONADO
+            ///////////////////////////////////////////////////////////
+            break;
+        }
+
+            ///////////////////////////////////////////////////////////
+            //MOUSE ENTROU SAIU DA JANELA
+        case EnterNotify:
+            //printf("\nMOUSE ENTER: X=%d Y=%d",event.xcrossing.x,event.xcrossing.y);fflush(stdout);
+            this->events.mouseEnter=true;
+            this->mouseInside=true;
+            break;
+
+        case LeaveNotify:
+            //printf("\nMOUSE LEAVE: X=%d Y=%d",event.xcrossing.x,event.xcrossing.y);fflush(stdout);
+            this->events.mouseExit=true;
+            this->mouseInside=false;
+            break;
+            //FIM DO MOUSE ENTROU SAIU DA JANELA
+            ///////////////////////////////////////////////////////////
+
+        case ButtonRelease:
+        {
+            //printf("\nMOUSE RELEASE: BUTTON %u, X=%d Y=%d\n",event.xbutton.button,event.xbutton.x,event.xbutton.y);
+            ///////////////////////////////////////////////////////////
+            //MOUSE SOLTO
+            mouseButtonValue = X11MouseToEDK(event.xbutton.button);
+
+            if(event.xbutton.button >= 4u && event.xbutton.button<=7u){
+                //
+            }
+            else{
+                //Carrega a nova posicao do mouse
+                edk::vec2ui32 mouseTemp = edk::vec2ui32((edk::uint32)event.xmotion.x,(edk::uint32)event.xmotion.y);
+                this->events.mouseRelease.pushBack(mouseButtonValue);
+                this->saveMouseHolded.removeHolded(mouseButtonValue);
+
+                //test the time distance from the last mouse button release
+                if(mouseButtonValue < edk::mouse::mouseButtonsSize){
+                    //test the time
+                    if(this->events.timeMouseDouble[mouseButtonValue].getSeconds() < this->events.getMouseDoubleClickLimit()){
+                        //add this mouse button into doubleClick event
+                        this->events.mouseDoubleClick.pushBack(mouseButtonValue);
+                        //start the time
+                    }
+                    this->events.timeMouseDouble[mouseButtonValue].start();
+                }
+                //salva a nova posicao do mouse
+                this->events.mousePosView = edk::vec2i32(mouseTemp.x,mouseTemp.y);
+            }
+            //FIM DO MOUSE SOLTO
+            ///////////////////////////////////////////////////////////
+            break;
+        }
+        case MotionNotify:
+        {
+            //printf("\nMOUSE MOVED X=%d Y=%d",event.xmotion.x,event.xmotion.y);
+            ///////////////////////////////////////////////////////////
+            //MOUSE MOVIDO
+            this->events.mouseMoved=true;
+            //Carrega a nova posicao do mouse
+            edk::vec2ui32 mouseTemp = edk::vec2ui32((edk::uint32)event.xmotion.x,(edk::uint32)event.xmotion.y);
+            //Calcula a distancia movida
+            this->events.mouseMove = edk::vec2i32((edk::int32)mouseTemp.x-(edk::int32)this->saveMousePos.x,
+                                                  (edk::int32)mouseTemp.y-(edk::int32)this->saveMousePos.y
+                                                  );
+            //salva a nova posicao do mouse
+            this->events.mousePosView = edk::vec2i32(mouseTemp.x,mouseTemp.y);
+            //FIM MOUSE MOVIDO
+            ///////////////////////////////////////////////////////////
+            break;
+        }
+        }
+        /*
+        //if(event.Type == sf::Event::JoyButtonPressed){//1.6
+        if(event.type == sf::Event::JoystickButtonPressed){//2.0
+              this->events.controllerPressed.addButton(event.joystickButton.joystickId,event.joystickButton.button);
+        }
+
+        //if(event.Type == sf::Event::JoyButtonPressed){//1.6
+        if(event.type == sf::Event::JoystickButtonReleased){//2.0
+            this->events.controllerReleased.addButton(event.joystickButton.joystickId,event.joystickButton.button);
+        }
+
+
+        //if(event.Type == sf::Event::JoyButtonPressed){//1.6
+        if(event.type == sf::Event::JoystickMoved){//2.0
+            //test if it's the Y
+            if(event.joystickMove.axis<(sizeof(event.joystickMove.axis)*8)-1u){
+                this->events.controllerAxisMoved.addAxis(event.joystickMove.joystickId,event.joystickMove.axis,event.joystickMove.position*-1.f);
+            }
+            else{
+                this->events.controllerAxisMoved.addAxis(event.joystickMove.joystickId,event.joystickMove.axis,event.joystickMove.position);
+            }
+        }
+*/
+        ret=true;
+    }
+
 #endif
     //load the window size
 #if defined(EDK_USE_SFML)
