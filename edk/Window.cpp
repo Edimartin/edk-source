@@ -2210,7 +2210,10 @@ bool edk::Window::createWindowWithAliasing(edk::uint32 width, edk::uint32 height
                 }
             }
 
-            this->dontUseOpenGLInWindow();
+            //Keep the OpenGL context current on the window, just like SFML's active window.
+            //Views are loaded (and may create/upload textures) before the first draw,
+            //so the context must remain active after window creation.
+            this->useOpenGLInWindow();
 
             return true;
         }
@@ -2284,12 +2287,15 @@ bool edk::Window::setUseOpenGLInWindow(){
 #if defined(EDK_USE_X11)
     edkInputVariables.mut.lock();
     if(edkInputVariables.dis){
-        if(edkInputVariables.glc){
-            glXMakeCurrent(edkInputVariables.dis, this->window,this->context);
+        if(this->window && this->context){
+            if(glXMakeCurrent(edkInputVariables.dis, this->window, this->context)){
+                edkInputVariables.mut.unlock();
+                edk::GU::guEnable(GU_MULTISAMPLE);
+                return true;
+            }
         }
         edkInputVariables.mut.unlock();
-        edk::GU::guEnable(GU_MULTISAMPLE);
-        return true;
+        return false;
     }
     edkInputVariables.mut.unlock();
 #endif
@@ -2302,8 +2308,8 @@ bool edk::Window::setDontUseOpenGLInWindow(){
 #if defined(EDK_USE_X11)
     edkInputVariables.mut.lock();
     if(edkInputVariables.dis){
-        if(edkInputVariables.glc){
-            glXMakeCurrent(edkInputVariables.dis, None, this->context);
+        if(this->context){
+            glXMakeCurrent(edkInputVariables.dis, None, NULL);
         }
         edkInputVariables.mut.unlock();
         return true;
@@ -3386,6 +3392,7 @@ edk::size2ui32 edk::Window::getScreenSize(){
         ret = edk::size2ui32(this->window.getSize().x,this->window.getSize().y);//2.0
 #endif
 #if defined(EDK_USE_X11)
+        ret = this->windowSize;
 #endif
     }
     //senao retorna um tamanho zerado
@@ -3401,6 +3408,7 @@ edk::uint32 edk::Window::getWidth(){
         return this->window.getSize().x;//2.0
 #endif
 #if defined(EDK_USE_X11)
+        return this->windowSize.width;
 #endif
     }
     //senao retorna 0u
@@ -3416,6 +3424,7 @@ edk::uint32 edk::Window::getHeight(){
         return this->window.getSize().y;//2.0
 #endif
 #if defined(EDK_USE_X11)
+        return this->windowSize.height;
 #endif
     }
     //senao retorna 0u
@@ -3431,6 +3440,7 @@ edk::vec2i32 edk::Window::getPos(){
         return edk::vec2i32(this->window.getPosition().x,this->window.getPosition().y);//2.0
 #endif
 #if defined(EDK_USE_X11)
+        return this->windowPosition;
 #endif
     }
     //senao retorna 0u
