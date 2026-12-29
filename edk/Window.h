@@ -170,6 +170,11 @@ public:
     bool isMinimized();
 
     void closeWindow();
+    bool minimizeWindow();
+    bool unminimizeWindow();
+    bool maximizeWindow();
+    bool restoreWindow();
+    bool ocultWindow();
 
     void setVSYNC(bool vsync);
     void enableVSYNC();

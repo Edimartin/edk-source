@@ -1160,6 +1160,72 @@ int GetWindowState(Display *display, Window window)
 
     return (int)state;
 }
+void MaximizeWindow(Display *display, Window window)
+{
+    Atom wm_state = XInternAtom(
+                display, "_NET_WM_STATE", False);
+
+    Atom max_vert = XInternAtom(
+                display, "_NET_WM_STATE_MAXIMIZED_VERT", False);
+
+    Atom max_horz = XInternAtom(
+                display, "_NET_WM_STATE_MAXIMIZED_HORZ", False);
+
+    XEvent event = {0};
+
+    event.xclient.type = ClientMessage;
+    event.xclient.window = window;
+    event.xclient.message_type = wm_state;
+    event.xclient.format = 32;
+
+    event.xclient.data.l[0] = 1; // ADD
+    event.xclient.data.l[1] = max_vert;
+    event.xclient.data.l[2] = max_horz;
+    event.xclient.data.l[3] = 1; // Normal application
+
+    XSendEvent(
+                display,
+                DefaultRootWindow(display),
+                False,
+                SubstructureRedirectMask | SubstructureNotifyMask,
+                &event
+                );
+
+    XFlush(display);
+}
+void UnmaximizeWindow(Display *display, Window window)
+{
+    Atom wm_state = XInternAtom(
+                display, "_NET_WM_STATE", False);
+
+    Atom max_vert = XInternAtom(
+                display, "_NET_WM_STATE_MAXIMIZED_VERT", False);
+
+    Atom max_horz = XInternAtom(
+                display, "_NET_WM_STATE_MAXIMIZED_HORZ", False);
+
+    XEvent event = {0};
+
+    event.xclient.type = ClientMessage;
+    event.xclient.window = window;
+    event.xclient.message_type = wm_state;
+    event.xclient.format = 32;
+
+    event.xclient.data.l[0] = 0; // REMOVE
+    event.xclient.data.l[1] = max_vert;
+    event.xclient.data.l[2] = max_horz;
+    event.xclient.data.l[3] = 1;
+
+    XSendEvent(
+                display,
+                DefaultRootWindow(display),
+                False,
+                SubstructureRedirectMask | SubstructureNotifyMask,
+                &event
+                );
+
+    XFlush(display);
+}
 #endif
 
 //Atualiza o tamanho da view
@@ -2397,6 +2463,101 @@ void edk::Window::closeWindow(){
     this->saveKeyHolded.clean();
     this->saveMouseHolded.clean();
     this->saveControllerHolded.clean();
+}
+bool edk::Window::minimizeWindow(){
+#if defined(EDK_USE_SFML)
+    //
+#endif
+#if defined(EDK_USE_X11)
+    edkInputVariables.mut.lock();
+    if(edkInputVariables.dis){
+        if(this->window){
+            XIconifyWindow(edkInputVariables.dis,
+                           this->window,
+                           DefaultScreen(edkInputVariables.dis)
+                           );
+            this->windowMinimized = true;
+        }
+    }
+    edkInputVariables.mut.unlock();
+#endif
+    return false;
+}
+bool edk::Window::unminimizeWindow(){
+#if defined(EDK_USE_SFML)
+    //
+#endif
+#if defined(EDK_USE_X11)
+    edkInputVariables.mut.lock();
+    if(edkInputVariables.dis){
+        if(this->window){
+            //            XMapWindow(edkInputVariables.dis,
+            //                       this->window
+            //                       );
+            XMapRaised(edkInputVariables.dis,
+                       this->window
+                       );
+            this->windowMinimized = true;
+        }
+    }
+    edkInputVariables.mut.unlock();
+#endif
+    return false;
+}
+//MaximizeWindow(Display *display, Window window)
+bool edk::Window::maximizeWindow(){
+#if defined(EDK_USE_SFML)
+    //
+#endif
+#if defined(EDK_USE_X11)
+    edkInputVariables.mut.lock();
+    if(edkInputVariables.dis){
+        if(this->window){
+            MaximizeWindow(edkInputVariables.dis,
+                           this->window
+                           );
+            this->windowMinimized = true;
+        }
+    }
+    edkInputVariables.mut.unlock();
+#endif
+    return false;
+}
+bool edk::Window::restoreWindow(){
+#if defined(EDK_USE_SFML)
+    //
+#endif
+#if defined(EDK_USE_X11)
+    edkInputVariables.mut.lock();
+    if(edkInputVariables.dis){
+        if(this->window){
+            UnmaximizeWindow(edkInputVariables.dis,
+                             this->window
+                             );
+            this->windowMinimized = true;
+        }
+    }
+    edkInputVariables.mut.unlock();
+#endif
+    return false;
+}
+bool edk::Window::ocultWindow(){
+#if defined(EDK_USE_SFML)
+    //
+#endif
+#if defined(EDK_USE_X11)
+    edkInputVariables.mut.lock();
+    if(edkInputVariables.dis){
+        if(this->window){
+            XUnmapWindow(edkInputVariables.dis,
+                         this->window
+                         );
+            this->windowMinimized = true;
+        }
+    }
+    edkInputVariables.mut.unlock();
+#endif
+    return false;
 }
 
 void edk::Window::setVSYNC(bool vsync){
