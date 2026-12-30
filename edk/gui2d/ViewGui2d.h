@@ -572,12 +572,16 @@ private:
         void deleteAll(){
             edk::uint32 size = this->getSize();
             edk::gui2d::ViewGui2d::ObjGui2dID* obj = NULL;
+            edk::gui2d::ObjectGui2d* pointer = NULL;
             for(edk::uint32 i=0u;i<size;i++){
                 //
                 obj = this->getElementInPosition(0u);
                 if(obj){
-                    this->removeByPointer(obj->pointer);
-                    delete obj;
+                    pointer = obj->pointer;
+                    this->removeObj(obj);
+                    if(pointer){
+                        delete pointer;
+                    }
                 }
             }
             this->clean();

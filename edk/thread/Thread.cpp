@@ -256,6 +256,7 @@ bool edk::multi::Thread::start(edk::classID (threadFunction)(edk::classID), edk:
                        &attr,
                        edkThreadFunc,
                        (void*)this);
+        pthread_attr_destroy(&attr);
         //test if create the thread
         if(this->threadID!=(pthread_t)0u){
 #elif defined __APPLE__
@@ -331,6 +332,7 @@ bool edk::multi::Thread::startIn(edk::classID (threadFunction)(edk::classID), ed
                        &attr,
                        edkThreadFunc,
                        (void*)this);
+        pthread_attr_destroy(&attr);
         //test if create the thread
         if(this->threadID!=(pthread_t)0u){
 #elif defined __APPLE__

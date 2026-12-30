@@ -98,6 +98,7 @@ void edk::gui2d::ViewGui2d::Destructor(){
     if(this->classThis==this){
         this->classThis=NULL;
         //can destruct the class
+        this->deleteAllObjectGui2d();
         this->tree1.clean();
         this->tree2.clean();
         this->volume.cleanMeshes();

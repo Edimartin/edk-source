@@ -1,4 +1,5 @@
 #include "Window.h"
+#include <cstring>
 
 /*
 Library C++ Window - Manipulate a window in Edk Game Engine
@@ -306,8 +307,7 @@ public:
 //TREE VISUALS
 class EDK_Visuals_Tree : public edk::vector::BinaryTree<EDK_Visuals_Global*>{
 public:
-    EDK_Visuals_Tree(){
-    }
+    EDK_Visuals_Tree(){}
     ~EDK_Visuals_Tree(){
         this->cleanVisuals();
     }
@@ -379,29 +379,30 @@ private:
 class EDK_Controllers_Global{
 public:
     EDK_Controllers_Global(const edk::char8* name){
+        this->name=NULL;
         this->path.setName(name);
         this->id=0u;
         this->axes=0u;
         this->buttons=0u;
         this->version=0;
-        this->name=NULL;
     }
     EDK_Controllers_Global(edk::char8* name){
+        this->name=NULL;
         this->path.setName(name);
         this->id=0u;
         this->axes=0u;
         this->buttons=0u;
         this->version=0;
-        this->name=NULL;
     }
     EDK_Controllers_Global(edk::uint32 id){
+        this->name=NULL;
         this->id=id;
         this->axes=0u;
         this->buttons=0u;
         this->version=0;
-        this->name=NULL;
     }
     EDK_Controllers_Global(const edk::char8* name,edk::uint32 id){
+        this->name=NULL;
         //open
         if(this->stream.openFileStreamNonBlock(name)){
             this->path.setName(this->stream.getName());
@@ -436,6 +437,7 @@ public:
         this->id=id;
     }
     EDK_Controllers_Global(edk::char8* name,edk::uint32 id){
+        this->name=NULL;
         //open
         if(this->stream.openFileStreamNonBlock(name)){
             this->path.setName(this->stream.getName());
@@ -868,6 +870,19 @@ public:
         this->hintFunctionClose    =1<<5;
     }
     ~EDK_Input_Thread(){
+        //stop the global input thread before closing the display
+        this->mut.lock();
+        Display* display = this->dis;
+        this->dis = NULL;
+        this->mut.unlock();
+        this->thread.waitEnd();
+        if(display){
+            if(this->glc){
+                glXDestroyContext(display, this->glc);
+                this->glc = NULL;
+            }
+            XCloseDisplay(display);
+        }
         this->cleanGlobals();
         this->cleanMonitors();
         this->treeVisuals.cleanVisuals();
@@ -1349,6 +1364,7 @@ void edk::Window::Constructor(){
         this->keysym = NoSymbol;
         this->fb_config=NULL;
         this->pixmap=0u;
+        this->opened=false;
 
         memset(this->keyCodesBits1,0u,sizeof(this->keyCodesBits1));
         memset(this->keyCodesBits2,0u,sizeof(this->keyCodesBits2));
@@ -1375,7 +1391,11 @@ void edk::Window::Constructor(){
             //open the X11 display
             edkInputVariables.dis = XOpenDisplay(NULL);
             if(edkInputVariables.dis){
-                setlocale(LC_ALL, "");
+                //X11/XIM needs LC_CTYPE in the user's locale for UTF-8 text,
+                //but numeric conversions (strtod, XML, printf, etc) must
+                //remain using '.' as decimal separator.
+                setlocale(LC_CTYPE, "");
+                setlocale(LC_NUMERIC, "C");
                 edk::Window::displayNumberOfScreens = XScreenCount(edkInputVariables.dis);
                 edk::Window::displayScreen = DefaultScreen(edkInputVariables.dis);
                 edk::Window::displayDepth = DefaultDepth(edkInputVariables.dis, DefaultScreen(edkInputVariables.dis));
@@ -2078,11 +2098,13 @@ bool edk::Window::createWindowWithAliasing(edk::uint32 width, edk::uint32 height
                     this->windowDepth = depth;
                 }
                 else{
+                    XFree(vInfo);
                     return false;
                 }
             }
             else{
                 //else return false
+                XFree(vInfo);
                 return false;
             }
         }
@@ -2109,6 +2131,7 @@ bool edk::Window::createWindowWithAliasing(edk::uint32 width, edk::uint32 height
                                      visual,
                                      CWColormap | CWEventMask, &attr
                                      );
+        XFree(vInfo);
         if(this->window){
             //set the window to opened
             this->opened=true;
@@ -2337,26 +2360,38 @@ bool edk::Window::setWindowName(edk::char8 *name){
                 this->windowName.setName(" ");
             }
 
-            const char *titulo_utf8 = name;
-            XTextProperty window_name_prop;
+            const char *titulo_utf8 = this->windowName.getName();
+            if(!titulo_utf8){
+                titulo_utf8 = " ";
+            }
 
-            // Converte a string UTF-8 para uma propriedade XTextProperty
+            // _NET_WM_NAME is a raw UTF-8 property; it does not depend on
+            // the process locale, so accented characters work even with
+            // LC_NUMERIC=C / LC_CTYPE=C.
+            Atom utf8_string = XInternAtom(edkInputVariables.dis, "UTF8_STRING", False);
+            Atom net_wm_name = XInternAtom(edkInputVariables.dis, "_NET_WM_NAME", False);
+            Atom net_wm_icon_name = XInternAtom(edkInputVariables.dis, "_NET_WM_ICON_NAME", False);
+            int titleSize = (int)strlen(titulo_utf8);
+            XChangeProperty(edkInputVariables.dis, this->window,
+                            net_wm_name, utf8_string, 8, PropModeReplace,
+                            (const unsigned char*)titulo_utf8, titleSize);
+            XChangeProperty(edkInputVariables.dis, this->window,
+                            net_wm_icon_name, utf8_string, 8, PropModeReplace,
+                            (const unsigned char*)titulo_utf8, titleSize);
+
+            // Legacy WM_NAME for old clients/window managers.
+            XTextProperty window_name_prop;
+            const char *titleList[1] = { titulo_utf8 };
             Status status = Xutf8TextListToTextProperty(
                         edkInputVariables.dis,
-                        (char**)&titulo_utf8,
+                        (char**)titleList,
                         1,
-                        XUTF8StringStyle,
+                        XStdICCTextStyle,
                         &window_name_prop
                         );
 
             if(status >= Success){
-                // Define _NET_WM_NAME (Padrão moderno, deve ser UTF-8)
-                Atom net_wm_name = XInternAtom(edkInputVariables.dis, "_NET_WM_NAME", False);
-                XSetTextProperty(edkInputVariables.dis, this->window, &window_name_prop, net_wm_name);
-
-                // Define XA_WM_NAME (Compatibilidade, também definida com UTF-8)
                 XSetTextProperty(edkInputVariables.dis, this->window, &window_name_prop, XA_WM_NAME);
-
                 XFree(window_name_prop.value);
             }
             else{
@@ -2422,7 +2457,7 @@ void edk::Window::closeWindow(){
                 glXDestroyContext(edkInputVariables.dis, this->context);
             }
             if(this->image){
-                //XDestroyImage(this->image);
+                XDestroyImage(this->image);
                 this->image=NULL;
             }
 
