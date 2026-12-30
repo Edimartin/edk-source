@@ -103,18 +103,11 @@ void edk::ViewTextField::TextField::Destructor(){
 bool edk::ViewTextField::TextField::setEntryPosition(edk::float32 x){
     //convert the X and Y to the camera
     edk::rectf32 cameraRect = this->camera.getRectPoints();
+    if(edk::Math::equal(0.f,this->frame.size.width)){
+        return false;
+    }
     edk::float32 worldPositionX = cameraRect.origin.x + ((x/this->frame.size.width) * cameraRect.size.width)
             -((this->borderSize/this->frame.size.width)* cameraRect.size.width);
-    if(edk::Math::equal(0.f,this->frame.size.width)
-            || edk::Math::equal(0.f,this->frame.size.width)
-            ){
-        worldPositionX = cameraRect.origin.x + ((x/(this->frame.size.width+0.001f)) * cameraRect.size.width)
-                    -((this->borderSize/(this->frame.size.width+0.001f))* cameraRect.size.width);
-    }
-    else{
-        worldPositionX = cameraRect.origin.x + ((x/this->frame.size.width) * cameraRect.size.width)
-                    -((this->borderSize/this->frame.size.width)* cameraRect.size.width);
-    }
 
     if(worldPositionX<0.f){
         worldPositionX=0.f;
@@ -453,8 +446,8 @@ void edk::ViewTextField::TextField::update(edk::WindowEvents* events){
                                 this->addCharacter(keyPressed);
                             }
                         }
-                        else if(this->pressQuote){
-                            this->pressQuote=false;
+                        else if(this->pressTilde){
+                            this->pressTilde=false;
                             switch(keyPressed){
                             case 'a':
                                 this->addCharacterFromString("ã");
@@ -766,8 +759,8 @@ void edk::ViewTextField::TextField::update(edk::WindowEvents* events,edk::float3
                                 this->addCharacter(keyPressed);
                             }
                         }
-                        else if(this->pressQuote){
-                            this->pressQuote=false;
+                        else if(this->pressTilde){
+                            this->pressTilde=false;
                             switch(keyPressed){
                             case 'a':
                                 this->addCharacterFromString("ã");

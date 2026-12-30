@@ -1263,7 +1263,7 @@ void edk::gui2d::ViewGui2d::update(edk::WindowEvents* events){
     }
 
     //test if move the mouse
-    if(!edk::Math::equal(this->mousePositionInside.y,this->saveMousePositionInside.y)
+    if(!edk::Math::equal(this->mousePositionInside.x,this->saveMousePositionInside.x)
             || !edk::Math::equal(this->mousePositionInside.y,this->saveMousePositionInside.y)
             ){
         //mouse moved
