@@ -4568,6 +4568,25 @@ bool edk::Window::loadEvents(){
     this->windowSize = edk::size2ui32(window.getSize().x,window.getSize().y);//2.0
 #endif
 #if defined(EDK_USE_X11)
+    {
+        XID window_returned;
+        edk::int32 pos_x, pos_y;
+        edk::uint32 size_w, size_h;
+        edk::uint32 border_width;
+        edk::uint32 depth;
+        edkInputVariables.mut.lock();
+        if(edkInputVariables.dis){
+            if(this->window){
+                if(XGetGeometry(edkInputVariables.dis, this->window, &window_returned,
+                                &pos_x, &pos_y, &size_w, &size_h,
+                                &border_width,&depth)){
+                    this->windowSize = edk::size2ui32(size_w,size_h);
+                    this->windowPosition = edk::vec2i32(pos_x,pos_y);
+                }
+            }
+        }
+        edkInputVariables.mut.unlock();
+    }
 #endif
     this->events.windowSize = this->windowSize;
 
@@ -4575,12 +4594,30 @@ bool edk::Window::loadEvents(){
     //events.mousePosWindow = events.mousePos = edk::vec2i32( input.GetMouseX(),input.GetMouseY());//1.6
 #if defined(EDK_USE_SFML)
     this->events.mousePosWindow = this->events.mousePosView = edk::vec2i32( sf::Mouse::getPosition(this->window).x,sf::Mouse::getPosition(this->window).y);//2.0
+    this->events.mousePosWorld = edk::vec2i32( sf::Mouse::getPosition().x,sf::Mouse::getPosition().y);//2.0
 #endif
 #if defined(EDK_USE_X11)
+    {
+        XID window_returned;
+        edk::int32 root_x, root_y;
+        edk::int32 win_x, win_y;
+        edk::uint32 mask_return;
+        edkInputVariables.mut.lock();
+        if(edkInputVariables.dis){
+            if(this->window){
+                if(XQueryPointer(edkInputVariables.dis, this->window, &window_returned,
+                                 &window_returned, &root_x, &root_y, &win_x, &win_y,
+                                 &mask_return)){
+                    this->events.mousePosWindow = this->events.mousePosView = edk::vec2i32(win_x,win_y);
+                }
+                this->events.mousePosWorld = edk::vec2i32(edkInputVariables.global.mouseX,edkInputVariables.global.mouseY);
+            }
+        }
+        edkInputVariables.mut.unlock();
+    }
 #endif
     this->saveMousePos.x = this->events.mousePosView.x;
     this->saveMousePos.y = this->events.mousePosView.y;
-    this->events.mousePosWorld = edk::vec2i32( sf::Mouse::getPosition().x,sf::Mouse::getPosition().y);//2.0
 
 #if defined(EDK_WINDOW_EVENTS_RW)
     //READ
@@ -4740,16 +4777,30 @@ bool edk::Window::loadEvents(){
 }
 
 edk::size2ui32 edk::Window::getDesktopSize(){
+    edk::size2ui32 temp;
 #if defined(EDK_USE_SFML)
     //Carrega o modo do desktop
     //sf::VideoMode DesktopMode = sf::VideoMode::GetDesktopMode();//1.6
     sf::VideoMode DesktopMode = sf::VideoMode::getDesktopMode();//2.0
     //seta o retorno
-    //edk::size2ui32 temp(DesktopMode.Width,DesktopMode.Height);//1.6
-    edk::size2ui32 temp(DesktopMode.width,DesktopMode.height);//2.0
+    //temp = edk::size2ui32(DesktopMode.Width,DesktopMode.Height);//1.6
+    temp = edk::size2ui32(DesktopMode.width,DesktopMode.height);//2.0
 #endif
 #if defined(EDK_USE_X11)
-    edk::size2ui32 temp;
+    XID window_returned;
+    edk::int32 pos_x, pos_y;
+    edk::uint32 size_w, size_h;
+    edk::uint32 border_width;
+    edk::uint32 depth;
+    edkInputVariables.mut.lock();
+    if(edkInputVariables.dis){
+        if(XGetGeometry(edkInputVariables.dis, edkInputVariables.rootw, &window_returned,
+                        &pos_x, &pos_y, &size_w, &size_h,
+                        &border_width,&depth)){
+            temp = edk::size2ui32(size_w,size_h);
+        }
+    }
+    edkInputVariables.mut.unlock();
 #endif
     //carrega o desktop mode
     return temp;
@@ -4765,6 +4816,17 @@ edk::uint32 edk::Window::getDesktopBitsPerPixel(){
     return DesktopMode.bitsPerPixel;//2.0
 #endif
 #if defined(EDK_USE_X11)
+    //
+    edkInputVariables.mut.lock();
+    edk::int32 count = 0;
+    XPixmapFormatValues *formats = XListPixmapFormats(edkInputVariables.dis,&count);
+    for(edk::int32 i=0;i<count;i++){
+        if(formats[i].depth == edk::Window::displayDepth){
+            edkInputVariables.mut.unlock();
+            return formats[i].bits_per_pixel;
+        }
+    }
+    edkInputVariables.mut.unlock();
 #endif
     return 0u;
 }
