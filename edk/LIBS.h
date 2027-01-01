@@ -30,7 +30,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 */
 
 /* LINUX
--lpthread -ldl -lX11 -lGL -lGLU -lGLEW
+-lpthread -lXrandr -ldl -lX11 -lGL -lGLU -lGLEW
 */
 
 /* WINDOWS
@@ -119,7 +119,7 @@ else:unix: QMAKE_LFLAGS   += -no-pie
 LIBS += -lsfml-system -lsfml-window -lsfml-graphics -lsfml-audio
 
 win32: LIBS += -lwsock32 -lopengl32 -lglu32 -lglew32
-else:unix: LIBS += -lpthread -ldl -lX11 -lGL -lGLU -lGLEW
+else:unix: LIBS += -lpthread -lXrandr -ldl -lX11 -lGL -lGLU -lGLEW
 
 */
 
@@ -187,16 +187,16 @@ include_directories(./)
 
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     set(CMAKE_L_FLAGS -no-pie)
-    target_link_libraries(projectName -lpthread -ldl -lX11 -lGL -lGLU -lGLEW)
+    target_link_libraries(projectName -lpthread -lXrandr -ldl -lX11 -lGL -lGLU -lGLEW)
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
     set(CMAKE_L_FLAGS -no-pie)
-    target_link_libraries(projectName -lpthread -ldl -lX11 -lGL -lGLU -lGLEW)
+    target_link_libraries(projectName -lpthread -lXrandr -ldl -lX11 -lGL -lGLU -lGLEW)
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Windows")
     set(CMAKE_L_FLAGS -mwindows)
     target_link_libraries(projectName -lwsock32 -lopengl32 -lglu32 -lglew32)
 else()
     set(CMAKE_L_FLAGS -no-pie)
-    target_link_libraries(projectName -lpthread -ldl -lX11 -lGL -lGLU -lGLEW)
+    target_link_libraries(projectName -lpthread -lXrandr -ldl -lX11 -lGL -lGLU -lGLEW)
 endif()
 
 target_link_libraries(projectName -lsfml-system -lsfml-window -lsfml-graphics -lsfml-audio)

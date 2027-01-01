@@ -64,7 +64,9 @@ public:
         this->pointer=pointer;
         this->clean();
     }
-    ~EDK_Input_Global(){}
+    ~EDK_Input_Global(){
+        this->clean();
+    }
     void clean(){
         this->mouseMask=0u;
         this->readMouse=false;
@@ -601,50 +603,76 @@ public:
     }
     //UPDATE
     void updateElement(EDK_Controllers_Global* value){
-        if(value->readVec(&this->event,sizeof(this->event)) == sizeof(this->event)){
+        edk::uint64 ret=0u;
+        /*
+        //aways light the dpad axis 6 and 7
+        this->controllerAxisMoved->addAxis(value->getID(),
+                                           6u,
+                                           0.f
+                                           );
+        this->controllerAxisMoved->addAxis(value->getID(),
+                                           7u,
+                                           0.f
+                                           );
+*/
+        while(value->readVec(&this->event,sizeof(this->event)) == sizeof(this->event)){
             //read the values
-            switch (this->event.type)
-            {
+            switch(this->event.type & ~JS_EVENT_INIT){
             case JS_EVENT_BUTTON:
-                //printf("\nButton %u %s", event.number, event.value ?"pressed":"released");
-                if(event.value){
+                /*
+                printf("\nButton time %u type %u number %u value %u '%s'"
+                       ,this->event.time
+                       ,this->event.type
+                       ,this->event.number
+                       ,this->event.value
+                       ,this->event.value ?"pressed":"released"
+                                           );
+                */
+                //printf("\nButton %u %s", this->event.number, this->event.value ?"pressed":"released");
+                if(this->event.value){
                     //pressed
                     //event.number
-                    this->controllerPressed->addButton(value->getID(),event.number);
-                    this->controllerHolded->addButton(value->getID(),event.number);
+                    this->controllerPressed->addButton(value->getID(),this->event.number);
+                    this->controllerHolded->addButton(value->getID(),this->event.number);
                 }
                 else{
                     //released
                     //event.number
-                    this->controllerReleased->addButton(value->getID(),event.number);
-                    this->controllerHolded->removeControllerButtonByID(value->getID(),event.number);
+                    this->controllerReleased->addButton(value->getID(),this->event.number);
+                    this->controllerHolded->removeControllerButtonByID(value->getID(),this->event.number);
                 }
                 break;
             case JS_EVENT_AXIS:
             {
-                edk::vec2i32 position;
-                edk::int32 axis = this->event.number / 2u;
-                if (this->event.number % 2 == 0){
-                    position.x = this->event.value;
-                    this->controllerAxisMoved->addAxis(value->getID(),axis,this->event.value);
-                }
-                else{
-                    position.y = this->event.value;
-                    this->controllerAxisMoved->addAxis(value->getID(),axis,this->event.value);
-                }
-                //printf("\nAxis %zu at (%6d, %6d)", axis, axes[axis].x, axes[axis].y);
+                /*
+                printf("\nButton time %u type %u number %u value %u '%s'"
+                       ,this->event.time
+                       ,this->event.type
+                       ,this->event.number
+                       ,this->event.value
+                       ,this->event.value ?"pressed":"released"
+                                           );
+*/
+                this->controllerAxisMoved->addAxis(value->getID(),
+                                                   this->event.number,
+                                                   (this->event.value / ((edk::float32)(0xFFFF>>1u))*-100.f)
+                                                   );
+                //printf("\nAxis %u at (%.2f)", this->event.number, (this->event.value / (edk::float32)(0xFFFF>>1u))*100.f);fflush(stdout);
             }
                 break;
+                /*
             case JS_EVENT_INIT:
                 //printf("\nJS_EVENT_INIT");
                 break;
+*/
             default:
                 // Ignore init events.
                 //printf("\nDEFAULT");
                 break;
             }
+            ret++;
         }
-        else{
+        if(!ret){
             //else maybe it's closed
             if(!value->isOpened()){
                 //
@@ -921,6 +949,10 @@ public:
     }
     void update(){
         //first update the controllers
+        //clean controllers
+        this->controllerPressed.clean();
+        this->controllerReleased.clean();
+        this->controllerAxisMoved.clean();
 
         this->controllers.updateControllers(&this->controllerPressed,
                                             &this->controllerReleased,
@@ -929,10 +961,6 @@ public:
                                             );
         //then update the controllers in the windows
         edk::vector::BinaryTree<EDK_Input_Global*>::update();
-        //clean controllers
-        this->controllerPressed.clean();
-        this->controllerReleased.clean();
-        this->controllerAxisMoved.clean();
     }
     //remove all globals
     void cleanGlobals(){
@@ -1041,6 +1069,10 @@ public:
     //LINUX
     //controllers
     EDK_Controllers_Tree controllers;
+    //controller buttons
+    edk::WindowEvents::ControllerButtonsEvent controllerPressed;
+    edk::WindowEvents::ControllerButtonsEvent controllerReleased;
+    edk::WindowEvents::ControllerAxisEvent    controllerAxisMoved;
     //global holded buttons from controllers
     edk::WindowEvents::ControllerButtonsEvent controllerHolded;
 
@@ -1064,11 +1096,6 @@ public:
     edk::uint64 hintFunctionMinimize;
     edk::uint64 hintFunctionMaximize;
     edk::uint64 hintFunctionClose;
-private:
-    //controllers
-    edk::WindowEvents::ControllerButtonsEvent controllerPressed;
-    edk::WindowEvents::ControllerButtonsEvent controllerReleased;
-    edk::WindowEvents::ControllerAxisEvent    controllerAxisMoved;
 };
 }
 edk::EDK_Input_Thread edkInputVariables;
@@ -1161,10 +1188,10 @@ int GetWindowState(Display *display, Window window)
                 &property
                 );
 
-    if (result != Success || property == NULL)
+    if(result != Success || property == NULL)
         return -1;
 
-    if (actual_type != wm_state || actual_format != 32 || nitems < 1) {
+    if(actual_type != wm_state || actual_format != 32 || nitems < 1){
         XFree(property);
         return -1;
     }
@@ -1305,8 +1332,67 @@ void edk::Window::updateControllerEvents(){
         }
     }
 #endif
+#if defined(EDK_USE_X11)
+    //edkInputVariables.
+    edkInputVariables.mut.lock();
+    if(edkInputVariables.dis){
+        //
+        edk::uint32 sizeControllers = 0u;
+        edk::uint32 sizeButtons = 0u;
+        edk::uint32 button = 0u;
+        edk::uint32 axis = 0u;
+        edk::float32 value = 0.f;
+        //PRESSED
+        sizeControllers = edkInputVariables.controllerPressed.getControllerSize();
+        this->events.controllerPressed.clean();
+        for(edk::uint32 i=0u;i<sizeControllers;i++){
+            sizeButtons = edkInputVariables.controllerPressed.getControllerButtonSizeInPosition(i);
+            for(edk::uint32 j=0u;j<sizeButtons;j++){
+                button = edkInputVariables.controllerPressed.getControllerButtonInPosition(i,j);
+                this->events.controllerPressed.addButton(i,button);
+            }
+        }
+        //HOLDED
+        sizeControllers = edkInputVariables.controllerHolded.getControllerSize();
+        this->events.controllerHolded.clean();
+        for(edk::uint32 i=0u;i<sizeControllers;i++){
+            sizeButtons = edkInputVariables.controllerHolded.getControllerButtonSizeInPosition(i);
+            for(edk::uint32 j=0u;j<sizeButtons;j++){
+                button = edkInputVariables.controllerHolded.getControllerButtonInPosition(i,j);
+                this->events.controllerHolded.addButton(i,button);
+            }
+        }
+        //RELEASE
+        sizeControllers = edkInputVariables.controllerReleased.getControllerSize();
+        this->events.controllerReleased.clean();
+        for(edk::uint32 i=0u;i<sizeControllers;i++){
+            sizeButtons = edkInputVariables.controllerReleased.getControllerButtonSizeInPosition(i);
+            for(edk::uint32 j=0u;j<sizeButtons;j++){
+                button = edkInputVariables.controllerReleased.getControllerButtonInPosition(i,j);
+                this->events.controllerReleased.addButton(i,button);
+            }
+        }
+        //AXIS
+        sizeControllers = edkInputVariables.controllerAxisMoved.getControllerSize();
+        this->events.controllerAxisMoved.clean();
+        for(edk::uint32 i=0u;i<sizeControllers;i++){
+            sizeButtons = edkInputVariables.controllerAxisMoved.getControllerButtonSizeInPosition(i);
+            for(edk::uint32 j=0u;j<sizeButtons;j++){
+                axis = edkInputVariables.controllerAxisMoved.getControllerAxisIDInPosition(i,j);
+                value = edkInputVariables.controllerAxisMoved.getControllerAxisValueInPosition(i,j);
+                /*
+                printf("\n%u %s %s axis %u value %.2f",__LINE__,__FILE__,__func__
+                       ,axis
+                       ,value
+                       );fflush(stdout);
+*/
+                this->events.controllerAxisMoved.addAxis(i,axis,value);
+            }
+        }
+    }
+    edkInputVariables.mut.unlock();
+#endif
 }
-
 
 edk::Window::Window(){
     this->classThis=NULL;
@@ -1771,7 +1857,7 @@ bool edk::Window::setUseOpenGL(){
             fb_configs = glXChooseFBConfig(edkInputVariables.dis, DefaultScreen(edkInputVariables.dis), fb_attribs, &num_configs);
 
             // 2. Tenta fazer o fallback (se MSAA 4x não funcionar)
-            if (!fb_configs || num_configs == 0) {
+            if(!fb_configs || num_configs == 0){
                 XFree(fb_configs); // Libera o ponteiro nulo ou falho
 
                 // Atributos de fallback sem MSAA
@@ -1784,7 +1870,7 @@ bool edk::Window::setUseOpenGL(){
                 };
                 fb_configs = glXChooseFBConfig(edkInputVariables.dis, DefaultScreen(edkInputVariables.dis), fallback_attribs, &num_configs);
 
-                if (!fb_configs || num_configs == 0) {
+                if(!fb_configs || num_configs == 0){
                     edkInputVariables.mut.unlock();
                     return false;
                 }
@@ -1797,7 +1883,7 @@ bool edk::Window::setUseOpenGL(){
             // 5. Cria o contexto GLX
             // glXCreateNewContext é o correspondente moderno de glXCreateContext para FBConfigs
             edkInputVariables.glc = glXCreateNewContext(edkInputVariables.dis, edkInputVariables.fb_config, GLX_RGBA_TYPE, nullptr, GL_TRUE);
-            if (!edkInputVariables.glc) {
+            if(!edkInputVariables.glc){
                 edkInputVariables.mut.unlock();
                 return false;
             }
@@ -2034,7 +2120,7 @@ bool edk::Window::createWindowWithAliasing(edk::uint32 width, edk::uint32 height
         fb_configs = glXChooseFBConfig(edkInputVariables.dis, DefaultScreen(edkInputVariables.dis), fb_attribs, &num_configs);
 
         // 2. Tenta fazer o fallback (se MSAA 4x não funcionar)
-        if (!fb_configs || num_configs == 0) {
+        if(!fb_configs || num_configs == 0){
             XFree(fb_configs); // Libera o ponteiro nulo ou falho
 
             // Atributos de fallback sem MSAA
@@ -2047,7 +2133,7 @@ bool edk::Window::createWindowWithAliasing(edk::uint32 width, edk::uint32 height
             };
             fb_configs = glXChooseFBConfig(edkInputVariables.dis, DefaultScreen(edkInputVariables.dis), fallback_attribs, &num_configs);
 
-            if (!fb_configs || num_configs == 0) {
+            if(!fb_configs || num_configs == 0){
                 return false;
             }
         }
@@ -2059,7 +2145,7 @@ bool edk::Window::createWindowWithAliasing(edk::uint32 width, edk::uint32 height
         // 5. Cria o contexto GLX
         // glXCreateNewContext é o correspondente moderno de glXCreateContext para FBConfigs
         this->context = glXCreateNewContext(edkInputVariables.dis, this->fb_config, GLX_RGBA_TYPE, nullptr, GL_TRUE);
-        if (!this->context) {
+        if(!this->context){
             return false;
         }
 
@@ -2222,13 +2308,13 @@ bool edk::Window::createWindowWithAliasing(edk::uint32 width, edk::uint32 height
             XSetLocaleModifiers("");
 
             this->xim = XOpenIM(edkInputVariables.dis, NULL, NULL, NULL);
-            if (this->xim) {
+            if(this->xim){
                 this->xic = XCreateIC(this->xim,
                                       XNInputStyle, XIMPreeditNothing | XIMStatusNothing,
                                       XNClientWindow, this->window,
                                       XNFocusWindow, this->window,
                                       nullptr);
-                if (this->xic) {
+                if(this->xic){
                     XSetICFocus(this->xic); // Garante que o IC está focado na nossa janela
                 }
             }
@@ -2831,7 +2917,7 @@ void edk::Window::changeDesign(typeID design){
                         edkInputVariables.hintFunctionMaximize |
                         edkInputVariables.hintFunctionResize;
             }
-            if (design & EDK_WINDOW_BUTTONS){
+            if(design & EDK_WINDOW_BUTTONS){
                 this->hints.decorations |= edkInputVariables.hintDecorationBorder |
                         edkInputVariables.hintDecorationTitle |
                         edkInputVariables.hintDecorationMenu |
@@ -2866,7 +2952,7 @@ void edk::Window::changeDesign(typeID design){
 
         //change the decoration and functions
         Atom hintsAtom = XInternAtom(edkInputVariables.dis, "_MOTIF_WM_HINTS", false);
-        if (hintsAtom){
+        if(hintsAtom){
             XChangeProperty(edkInputVariables.dis,
                             this->window,
                             hintsAtom,
@@ -3936,9 +4022,18 @@ bool edk::Window::loadEvents(){
     //2.0
 #endif
     bool ret=false;
+
+#if defined(EDK_USE_SFML)
     this->updateControllerEvents();
     //Limpa os eventos
     this->cleanEvents();
+#else
+    //Limpa os eventos
+    this->cleanEvents();
+
+    this->updateControllerEvents();
+#endif
+
 
     //test if DON'T need force the second passed
     if(!this->events.updateForceSecondPassed()){
@@ -4275,7 +4370,7 @@ bool edk::Window::loadEvents(){
     /*
     if(XPending(edkInputVariables.dis)>0){
         edk::int32 state = GetWindowState(edkInputVariables.dis, this->window);
-        switch (state) {
+        switch (state){
         case NormalState:
             printf("\nSTATE NORMAL");fflush(stdout);
             break;
@@ -4316,7 +4411,7 @@ bool edk::Window::loadEvents(){
             //gain focus
             this->events.gainedFocus=true;
             this->events.focus=true;
-            switch (state) {
+            switch (state){
             case NormalState:
                 //printf(" STATE NORMAL");fflush(stdout);
                 break;
@@ -4339,7 +4434,7 @@ bool edk::Window::loadEvents(){
             //lost focus
             this->events.lostFocus=true;
             this->events.focus = false;
-            switch (state) {
+            switch (state){
             case NormalState:
                 //printf(" STATE NORMAL");fflush(stdout);
                 break;
