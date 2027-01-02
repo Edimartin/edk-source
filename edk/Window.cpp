@@ -516,6 +516,7 @@ public:
     //open controller
     void openController(){
         if(this->name){
+/*
             printf("\n%u %s %s Open Controller[%d] '%s' '%s' axes %u buttons %u version %d",__LINE__,__FILE__,__func__
                    ,this->id
                    ,this->path.getName()
@@ -524,8 +525,10 @@ public:
                    ,this->buttons
                    ,this->version
                    );fflush(stdout);
+*/
         }
         else{
+/*
             printf("\n%u %s %s Open Controller[%d] '%s' '%s' axes %u buttons %u version %d",__LINE__,__FILE__,__func__
                    ,this->id
                    ,this->path.getName()
@@ -534,10 +537,12 @@ public:
                    ,this->buttons
                    ,this->version
                    );fflush(stdout);
+*/
         }
     }
     void closeController(){
         if(this->name){
+/*
             printf("\n%u %s %s Close Controller[%d] '%s' '%s' axes %u buttons %u version %d",__LINE__,__FILE__,__func__
                    ,this->id
                    ,this->path.getName()
@@ -546,8 +551,10 @@ public:
                    ,this->buttons
                    ,this->version
                    );fflush(stdout);
+*/
         }
         else{
+/*
             printf("\n%u %s %s Close Controller[%d] '%s' '%s' axes %u buttons %u version %d",__LINE__,__FILE__,__func__
                    ,this->id
                    ,this->path.getName()
@@ -556,6 +563,7 @@ public:
                    ,this->buttons
                    ,this->version
                    );fflush(stdout);
+*/
         }
     }
 private:
@@ -576,6 +584,7 @@ public:
         this->time.start();
         this->time.increaseSeconds(1.f);
         this->disconnecteds.clean(10u);
+        this->dpadX = this->dpadY = 0;
     }
     ~EDK_Controllers_Tree(){
         //close all controllers
@@ -604,17 +613,6 @@ public:
     //UPDATE
     void updateElement(EDK_Controllers_Global* value){
         edk::uint64 ret=0u;
-        /*
-        //aways light the dpad axis 6 and 7
-        this->controllerAxisMoved->addAxis(value->getID(),
-                                           6u,
-                                           0.f
-                                           );
-        this->controllerAxisMoved->addAxis(value->getID(),
-                                           7u,
-                                           0.f
-                                           );
-*/
         while(value->readVec(&this->event,sizeof(this->event)) == sizeof(this->event)){
             //read the values
             switch(this->event.type & ~JS_EVENT_INIT){
@@ -644,8 +642,8 @@ public:
                 break;
             case JS_EVENT_AXIS:
             {
-                /*
-                printf("\nButton time %u type %u number %u value %u '%s'"
+/*
+                printf("\nButton time %u type %u number %u value %d '%s'"
                        ,this->event.time
                        ,this->event.type
                        ,this->event.number
@@ -653,10 +651,48 @@ public:
                        ,this->event.value ?"pressed":"released"
                                            );
 */
-                this->controllerAxisMoved->addAxis(value->getID(),
-                                                   this->event.number,
-                                                   (this->event.value / ((edk::float32)(0xFFFF>>1u))*-100.f)
-                                                   );
+                switch(this->event.number){
+                case 6:
+                    if(this->event.value){
+                        //pressed
+                        if(this->event.value>0){
+                            //BIGGER
+                            this->dpadX=-1;
+                        }
+                        else{
+                            //SMALLER
+                            this->dpadX=1;
+                        }
+                    }
+                    else{
+                        //release
+                        this->dpadX=0;
+                    }
+                    break;
+                case 7:
+                    if(this->event.value){
+                        //pressed
+                        if(this->event.value>0){
+                            //BIGGER
+                            this->dpadY=-1;
+                        }
+                        else{
+                            //SMALLER
+                            this->dpadY=1;
+                        }
+                    }
+                    else{
+                        //release
+                        this->dpadY=0;
+                    }
+                    break;
+                default:
+                    this->controllerAxisMoved->addAxis(value->getID(),
+                                                       this->event.number,
+                                                       (this->event.value / ((edk::float32)(0xFFFF>>1u))*-100.f)
+                                                       );
+                    break;
+                }
                 //printf("\nAxis %u at (%.2f)", this->event.number, (this->event.value / (edk::float32)(0xFFFF>>1u))*100.f);fflush(stdout);
             }
                 break;
@@ -672,6 +708,14 @@ public:
             }
             ret++;
         }
+        this->controllerAxisMoved->addAxis(value->getID(),
+                                           6u,
+                                           this->dpadX*100.f
+                                           );
+        this->controllerAxisMoved->addAxis(value->getID(),
+                                           7u,
+                                           this->dpadY*100.f
+                                           );
         if(!ret){
             //else maybe it's closed
             if(!value->isOpened()){
@@ -827,6 +871,7 @@ private:
     edk::WindowEvents::ControllerButtonsEvent* controllerReleased;
     edk::WindowEvents::ControllerButtonsEvent* controllerHolded;
     edk::WindowEvents::ControllerAxisEvent*    controllerAxisMoved;
+    edk::int8 dpadX,dpadY;
     //time
     edk::watch::Time time;
     //disconnected controllers list
@@ -1380,6 +1425,18 @@ void edk::Window::updateControllerEvents(){
             for(edk::uint32 j=0u;j<sizeButtons;j++){
                 axis = edkInputVariables.controllerAxisMoved.getControllerAxisIDInPosition(i,j);
                 value = edkInputVariables.controllerAxisMoved.getControllerAxisValueInPosition(i,j);
+                //convert the axis
+                switch(axis){
+                case 5u:
+                    axis=3u;
+                    break;
+                case 3u:
+                    axis=4u;
+                    break;
+                case 4u:
+                    axis=5u;
+                    break;
+                }
                 /*
                 printf("\n%u %s %s axis %u value %.2f",__LINE__,__FILE__,__func__
                        ,axis
